@@ -604,7 +604,8 @@ data availability statement covering de-identified derived measurements.
 ## Citation
 
 To cite the software, use the "Cite as" text on the Zenodo record of the version you used. The permanent link to all versions is
-[10.5281/zenodo.23288183](https://doi.org/10.5281/zenodo.23288183).
+[10.5281/zenodo.23288183](https://doi.org/10.5281/zenodo.23288183). GitHub's "Cite this repository" button (from `CITATION.cff`) gives the
+authors and the title; add the version and its DOI from the Zenodo record.
 
 [PLACEHOLDER: citation for the associated manuscript, to be added upon
 publication]

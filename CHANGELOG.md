@@ -18,6 +18,8 @@ whether an update matters to them.
 - **[both]** `docs/`: the rater guides for Mac and for Windows, for this version.
 - **[both]** `.github/workflows/tests.yml`: the whole test suite runs on Windows and on macOS for every change, and the Windows job also
   runs the commands of the Windows guide on the sample case.
+- **[both]** `CITATION.cff`: the authors of the software (Wang, Gaffney, Nguyen, Pocivavsek, Vigneswaran), so that GitHub's "Cite this repository" button
+  names them, and so that Zenodo, which reads this file when it makes a record, has them instead of only a GitHub user name.
 - **[both]** `tests/test_windows_support.py` (25 tests): each guards a place where Windows differs from macOS, and the three fixes below.
 
 ### Fixed (none of these can change a file that already worked)

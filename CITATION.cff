@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it. Cite the version you used (its DOI is on its Zenodo record); the DOI 10.5281/zenodo.23288183 always leads to the latest version."
+title: "Hiatal Tension Pipeline"
+type: software
+authors:
+  - family-names: Wang
+    given-names: Colin
+  - family-names: Gaffney
+    given-names: Anna
+  - family-names: Nguyen
+    given-names: Nhung
+  - family-names: Pocivavsek
+    given-names: Luka
+  - family-names: Vigneswaran
+    given-names: Yalini
+repository-code: "https://github.com/colinwang5-wangc1/hiatal-tension-pipeline"
+license: MIT
