@@ -140,7 +140,7 @@ def onclick(event):
 
         px_per_mm = fwhm / SUTURE_DIAMETER_MM
         ax_profile.set_title(
-            f"FWHM = {fwhm} px  |  {SUTURE_DIAMETER_MM}mm suture  →  {px_per_mm:.1f} px/mm  ({1/px_per_mm*1000:.2f} µm/px)"
+            f"FWHM = {fwhm} px  |  {SUTURE_DIAMETER_MM}mm suture  ->  {px_per_mm:.1f} px/mm  ({1/px_per_mm*1000:.2f} µm/px)"
         )
 
         print(f"\nSuture width (FWHM): {fwhm} pixels")

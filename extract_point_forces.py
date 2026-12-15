@@ -56,7 +56,7 @@ def secs_to_ts(secs):
 
 def load_force_arm(json_path, arm):
     """Return list of (x_secs, y_force) for a given arm."""
-    with open(json_path) as f:
+    with open(json_path, encoding="utf-8-sig") as f:      # -sig: also reads a file that starts with a byte-order mark
         data = json.load(f)
     arm_data = data.get(arm, [])
     return [(pt["x"], pt["y"]) for pt in arm_data if pt.get("y") is not None]
@@ -157,7 +157,7 @@ def main(argv=None):
             continue
 
         # Determine active arms
-        with open(json_path) as f:
+        with open(json_path, encoding="utf-8-sig") as f:
             raw = json.load(f)
         arms = [arm for arm in ["USM1", "USM2", "USM3", "USM4"]
                 if arm in raw and len(raw[arm]) > 0]
@@ -220,7 +220,7 @@ def main(argv=None):
                 pt_name, entered[pt_name][0], entered[pt_name][1], args.buffer_s, args.time_offset_s,
                 counts["window"], counts["buffer-before"], counts["buffer-after"],
                 f"{min(xs):g} to {max(xs):g}" if xs else "none"])
-            print(f"  Point {pt_name}: {start_s:.1f}s–{end_s:.1f}s → {len(rows)} rows "
+            print(f"  Point {pt_name}: {start_s:.1f}s–{end_s:.1f}s -> {len(rows)} rows "
                   f"({counts['window']} window, {counts['buffer-before']} buffer before, "
                   f"{counts['buffer-after']} buffer after)")
             leftover = leftover_force(rows, arm_lookup)
@@ -246,7 +246,8 @@ def main(argv=None):
             ws_sel.column_dimensions[letter].width = 18
 
         out_path = BASE / "Videos" / case / "force_data" / f"{case}_points_ABCD_force.xlsx"
-        wb_out.save(out_path)
+        with fl.explain_locked(out_path):
+            wb_out.save(out_path)
         written.append(case)
         print(f"  Saved: {out_path}")
 

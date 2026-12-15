@@ -250,16 +250,16 @@ def main(argv=None, input_fn=input, interactive=None):
     if old:
         print(f"\nReplacing the plan made {old.get('created', '?')} by version {old.get('pipeline_version', '?')}.")
     tmp = out.with_name(out.name + ".tmp")
-    with open(tmp, "w") as f:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(plan, f, indent=1)
-    tmp.replace(out)
+    fl.replace_file(tmp, out)
     print(f"Saved: {out}")
     print("Next:\n"
-          f"  1. the ruler frame, once:  python3 export_calibration_frame.py <video> {case_id} ruler --time HH:MM:SS\n"
-          f"                             python3 calibrate_reference.py <the PNG it saved> {case_id}\n"
-          "  2. each point A to D:      python3 pick_calibration_frame.py <video> " + case_id + " <point>   (scrub, Enter on the frame to use)\n"
-          f"                             python3 calibrate_reference.py <the PNG it saved> {case_id} <point>\n"
-          f"  3. then each point:        python3 mark_suture_entry.py <video> {case_id} <point>")
+          f"  1. the ruler frame, once:  {fl.PY_CMD} export_calibration_frame.py <video> {case_id} ruler --time HH:MM:SS\n"
+          f"                             {fl.PY_CMD} calibrate_reference.py <the PNG it saved> {case_id}\n"
+          f"  2. each point A to D:      {fl.PY_CMD} pick_calibration_frame.py <video> " + case_id + " <point>   (scrub, Enter on the frame to use)\n"
+          f"                             {fl.PY_CMD} calibrate_reference.py <the PNG it saved> {case_id} <point>\n"
+          f"  3. then each point:        {fl.PY_CMD} mark_suture_entry.py <video> {case_id} <point>")
 
 
 if __name__ == "__main__":

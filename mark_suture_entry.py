@@ -102,8 +102,8 @@ def load_calibration(case_id, label):
     path = BASE / "Videos" / case_id / "force_data" / f"{case_id}_{label}_calibration.json"
     if not path.exists():
         sys.exit(f"ERROR: calibration file not found: {path}\n"
-                 f"       make it with: python3 calibrate_reference.py <calibration frame.png> {case_id} {label}")
-    with open(path) as f:
+                 f"       make it with: {fl.PY_CMD} calibrate_reference.py <calibration frame.png> {case_id} {label}")
+    with open(path, encoding="utf-8") as f:
         cal = json.load(f)
     stored = cal.get("calibration_frame")
     return {"px_per_mm": float(cal["px_per_mm"]), "frame": (cal.get("frame_info") or {}).get("frame"),
@@ -659,6 +659,7 @@ def main(argv=None):
                 verify_camera(reader, store, label, plan, calibration)
             sys.exit(0 if ok else 1)
 
+    fl.require_window_backend()
     store.set_video(index)
     store.note_params(label, params)
     store.save()

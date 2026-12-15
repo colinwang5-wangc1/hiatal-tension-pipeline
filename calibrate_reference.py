@@ -4,8 +4,8 @@ calibrate_reference.py — Establish pixel/mm calibration using anatomical landm
 Two modes:
 
   FULL MODE (calibration frame with a ruler in the field):
-    Step 1: Click two ruler tick marks → type known mm → get px/mm
-    Step 2: Click two blood vessel landmarks → records distance in mm (ground truth)
+    Step 1: Click two ruler tick marks -> type known mm -> get px/mm
+    Step 2: Click two blood vessel landmarks -> records distance in mm (ground truth)
     Usage: python3 calibrate_reference.py <image> <case_id>
     The results are saved in <case_id>_calibration.json only. (Version 2.x also wrote five columns into the
     tracking sheet in place; nothing read them and they are gone.)
@@ -117,7 +117,7 @@ def read_frame_info(img_path):
     if not side.exists():
         return None
     try:
-        return json.loads(side.read_text())
+        return json.loads(side.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
@@ -130,7 +130,7 @@ def save_calibration(session, case_id, label, img_path):
     cal = {
         "case": case_id,
         "clip": label if label else "calibration",
-        "calibration_frame": str(img_path),
+        "calibration_frame": Path(img_path).as_posix(),   # forward slashes: the same text on Windows and Mac
         "frame_info": read_frame_info(img_path),
         "mode": "landmark_only" if landmark_only else "ruler",
         "px_per_mm": round(px_per_mm, 4),
@@ -150,8 +150,9 @@ def save_calibration(session, case_id, label, img_path):
     fdir = BASE / "Videos" / case_id / "force_data"
     fdir.mkdir(parents=True, exist_ok=True)
     out_json = fdir / f"{case_id}{suffix}_calibration.json"
-    with open(out_json, "w") as f:
-        json.dump(cal, f, indent=2)
+    with fl.explain_locked(out_json):
+        with open(out_json, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(cal, f, indent=2)
     print(f"Saved: {out_json}")
     return out_json
 
@@ -236,7 +237,7 @@ def run_gui(session, img_rgb, case_id, label, img_path, reference):
                 p1, p2 = r["landmark_coords_p1"], r["landmark_coords_p2"]
                 ax.plot([p1[0], p2[0]], [p1[1], p2[1]], "-", color="cyan", linewidth=1.5)
                 ax.annotate(f"Landmark: {r['landmark_px']:.0f} px = {r['landmark_mm']:.2f} mm\n"
-                            f"→ {r['px_per_mm']:.2f} px/mm",
+                            f"-> {r['px_per_mm']:.2f} px/mm",
                             ((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2 - 15), color="cyan", fontsize=9,
                             ha="center", bbox=dict(facecolor="black", alpha=0.6))
                 print(f"\nLandmark distance: {r['landmark_px']:.1f} px = {r['landmark_mm']:.2f} mm")
@@ -253,7 +254,7 @@ def run_gui(session, img_rgb, case_id, label, img_path, reference):
             return
         p1, p2 = session.ruler_clicks
         ax_box.set_visible(False)
-        ax.annotate(f"{session.ruler_mm:.1f} mm = {session.ruler_px:.0f} px\n→ {session.px_per_mm:.2f} px/mm",
+        ax.annotate(f"{session.ruler_mm:.1f} mm = {session.ruler_px:.0f} px\n-> {session.px_per_mm:.2f} px/mm",
                     ((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2 - 15), color="yellow", fontsize=9,
                     ha="center", bbox=dict(facecolor="black", alpha=0.6))
         ax.set_title("STEP 2: Click TWO anatomical landmarks (blood vessels on the crus)",
@@ -308,12 +309,14 @@ def main(argv=None):
         if not base_cal.exists():
             sys.exit(f"ERROR: base calibration file not found: {base_cal}\n"
                      f"       Run the full calibration first: calibrate_reference.py <ruler frame> {case_id}")
-        landmark_mm = json.loads(base_cal.read_text())["landmark_mm"]
+        landmark_mm = json.loads(base_cal.read_text(encoding="utf-8"))["landmark_mm"]
         print(f"Loaded reference: landmark_mm = {landmark_mm} mm from {base_cal.name}")
 
-    img_bgr = cv2.imread(str(args.image))
+    args.image = fl.expand_path_pattern(args.image)      # PowerShell does not expand * itself
+    img_bgr = fl.imread_any_path(args.image)             # cv2.imread cannot open paths with accented letters on Windows
     if img_bgr is None:
         sys.exit(f"ERROR: cannot read the image: {args.image}")
+    fl.require_window_backend()
     img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
 
     reference = previous_reference(case_id, label) if label else None

@@ -40,9 +40,14 @@ used H = 15 with an "edge" layout whose offsets -15 and +15 were shared by neigh
 Decoding needs PyAV (pip install av). Index building and selection do not.
 """
 
+import contextlib
 import datetime
+import glob
 import json
 import os
+import shutil
+import sys
+import time
 import zlib
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -61,10 +66,173 @@ PLAN_SCHEMA_VERSION = 1
 ROLES = ("window", "buffer-before", "buffer-after")
 
 
+# ------------------------------------------------ Windows support: platform helpers -----------
+# Everything between here and "def _read_version" exists for Windows (added in 3.1.0). None of it touches a
+# measurement: it makes the same code run on Windows (text encoding, files held open by Excel or a virus scanner,
+# wildcards that PowerShell does not expand, image paths with accented letters, a missing window backend).
+
+def _harden_console():
+    """Never let a character the console cannot show (Windows pipes use cp1252) stop a command: print '?' instead."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
+_harden_console()
+
+
+# The command that runs this pipeline's Python, as written in the hints the programs print ("Next: ..."). On Windows the
+# guide runs .venv\Scripts\python.exe directly (no activation), so a bare `python` copied from a hint would be the wrong
+# Python, one without the packages. On macOS and Linux the original `python3` is kept.
+PY_CMD = r".\.venv\Scripts\python.exe" if os.name == "nt" else "python3"
+
+
+class FileLockedError(OSError):
+    """A file could not be written because another program has it open (Excel, a preview pane, OneDrive, a virus scanner)."""
+
+
+_previous_excepthook = sys.excepthook
+
+
+def _friendly_excepthook(exc_type, exc, tb):
+    if issubclass(exc_type, FileLockedError):
+        print(f"\nERROR: {exc}", file=sys.stderr)          # one clear message instead of a traceback
+    else:
+        _previous_excepthook(exc_type, exc, tb)
+
+
+sys.excepthook = _friendly_excepthook
+
+# Windows refuses to replace or overwrite a file that another program holds open, and says "Access is denied"
+# (PermissionError) for it. A virus scanner or OneDrive usually lets go within a second, so wait and try again.
+# On macOS and Linux a rename over an open file just works, and PermissionError there means a real permission
+# problem that waiting would not fix, so nothing is retried.
+LOCK_RETRY = os.name == "nt"
+LOCK_ATTEMPTS = 20
+LOCK_DELAY_S = 0.25
+
+
+def _locked_message(path, error=None):
+    name, folder = Path(path).name, Path(path).parent
+    if getattr(error, "winerror", None) == 32:        # ERROR_SHARING_VIOLATION: the file is open in another program
+        why = "another program has it open. Close it (often Excel, or a preview of the file), then run the command again."
+    else:                                              # "Access is denied" (5) also covers a real permission problem
+        why = ("Windows would not let the pipeline change it. Another program may have it open (often Excel), or you may "
+               "not have permission for this folder. Close the file in other programs and run the command again; if it "
+               "keeps happening, ask your study lead.")
+    return f"Cannot save {name}: {why} Folder: {folder}"
+
+
+def _retry_on_lock(operation, dst):
+    """Run operation(). On Windows a PermissionError is usually a lock that clears within a second, so wait and try
+    again, and after the last try raise FileLockedError. Elsewhere a PermissionError is a real permission problem that
+    waiting would not fix: it is raised unchanged, exactly as in v3.0.0."""
+    if not LOCK_RETRY:
+        return operation()
+    for n in range(LOCK_ATTEMPTS):
+        try:
+            return operation()
+        except PermissionError as e:
+            if n == 0:
+                print(f"Waiting: {Path(dst).name} is open in another program ...", file=sys.stderr)
+            if n == LOCK_ATTEMPTS - 1:
+                raise FileLockedError(_locked_message(dst, e)) from e
+            time.sleep(LOCK_DELAY_S)
+
+
+def replace_file(src, dst):
+    """os.replace(src, dst), waiting a few seconds on Windows if another program holds dst open."""
+    _retry_on_lock(lambda: os.replace(src, dst), dst)
+
+
+def copy_file(src, dst):
+    """shutil.copyfile with the same waiting as replace_file."""
+    _retry_on_lock(lambda: shutil.copyfile(src, dst), dst)
+
+
+def write_text_lf(path, text):
+    """Write UTF-8 text with Unix line endings on every system. (Path.write_text(newline=) needs Python 3.10; this works on 3.9.)"""
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+@contextlib.contextmanager
+def explain_locked(path):
+    """Wrap a direct write to `path` (a workbook, a CSV). On Windows a PermissionError becomes the clear 'close it in
+    Excel' message; elsewhere it is raised unchanged."""
+    try:
+        yield
+    except PermissionError as e:
+        if not LOCK_RETRY:
+            raise
+        raise FileLockedError(_locked_message(path, e)) from e
+
+
+def expand_path_pattern(arg):
+    """A file argument that may contain * or ? (zsh expands these before the program sees them; PowerShell and cmd do not).
+
+    Returns arg unchanged when it names an existing file or has no wildcard; the one match when a wildcard matches
+    exactly one file; otherwise stops with a message that says what to do."""
+    text = str(arg)
+    if Path(text).exists() or not any(c in text for c in "*?["):
+        return arg
+    folder, pattern = os.path.split(text)             # only the file name may hold wildcards: a folder called x[1] is literal
+    matches = sorted(glob.glob(os.path.join(glob.escape(folder), pattern) if folder else pattern))
+    if len(matches) == 1:
+        return matches[0]
+    if not matches:
+        raise SystemExit(f"ERROR: no file matches {text}. The picture is not there yet: run the export command (or the "
+                         "frame-picking command) first.")
+    raise SystemExit(f"ERROR: {len(matches)} files match {text}:\n  " + "\n  ".join(matches) +
+                     "\nCopy the line that starts with 'Next:' from the export command and run it instead; it names the exact picture.")
+
+
+def imread_any_path(path, flags=1):
+    """cv2.imread that also works when the path has accented or non-Latin letters (OpenCV's own imread cannot open those
+    on Windows). flags: cv2.IMREAD_COLOR = 1 (default), cv2.IMREAD_GRAYSCALE = 0. None when the file cannot be read.
+    Decodes the same bytes with the same decoder, so the pixels are identical to cv2.imread's."""
+    import cv2
+    try:
+        data = np.fromfile(str(path), dtype=np.uint8)
+    except OSError:
+        return None
+    return cv2.imdecode(data, flags) if data.size else None
+
+
+# matplotlib's backends that draw to a file or to memory and can never open a window (a fixed list: the name of the
+# list inside matplotlib has changed between versions).
+WINDOWLESS_BACKENDS = {"agg", "cairo", "pdf", "pgf", "ps", "svg", "template"}
+
+
+def _no_window_message(backend, windows):
+    if windows:
+        advice = ("This means Python was installed without 'tcl/tk and IDLE'. Run the Python installer again, choose "
+                  "Modify, tick 'tcl/tk and IDLE', finish, then run the command again.")
+    else:
+        advice = ("Install Tk for this Python (on Linux, for example, `sudo apt install python3-tk`), or set the MPLBACKEND "
+                  "environment variable to a window backend such as TkAgg or QtAgg.")
+    return f"ERROR: no window can be shown: matplotlib chose its '{backend}' backend, which has no window. {advice}"
+
+
+def require_window_backend():
+    """Stop with a clear message when matplotlib has no window backend (on Windows: Python was installed without Tcl/Tk).
+
+    Without this, plt.show() opens nothing and the tool seems to hang or to end without explanation.
+    A backend chosen on purpose with the MPLBACKEND variable is respected."""
+    if os.environ.get("MPLBACKEND"):
+        return
+    import matplotlib
+    backend = str(matplotlib.get_backend())
+    if backend.lower() in WINDOWLESS_BACKENDS:
+        raise SystemExit(_no_window_message(backend, os.name == "nt"))
+
+
 def _read_version():
     path = Path(__file__).resolve().parent / "VERSION"
     try:
-        return path.read_text().strip()
+        return path.read_text(encoding="utf-8").strip()
     except OSError:
         raise SystemExit(f"ERROR: the VERSION file is missing next to framelib.py ({path}). Copy the whole folder, not just "
                          "the .py files: every output records the version of the code that made it, and a copy without "
@@ -153,11 +321,11 @@ class FrameIndex:
         csv_path = Path(csv_path)
         csv_path.parent.mkdir(parents=True, exist_ok=True)
         tmp = csv_path.with_name(csv_path.name + ".tmp")
-        with open(tmp, "w", newline="") as f:
+        with open(tmp, "w", encoding="utf-8", newline="") as f:
             f.write("frame,pts,time_s,time_hms,keyframe\n")
             f.writelines(f"{k},{p},{t:.6f},{fmt_time(t)},{int(key)}\n"
                          for k, (p, t, key) in enumerate(zip(self.pts.tolist(), self.pts_s.tolist(), self.key.tolist())))
-        os.replace(tmp, csv_path)
+        replace_file(tmp, csv_path)
         meta = {
             "pipeline_version": PIPELINE_VERSION, "created": utc_now(),
             "video_name": self.source_name, "video_size": self.source_size, "video_mtime_ns": self.source_mtime_ns,
@@ -167,9 +335,9 @@ class FrameIndex:
         }
         side = csv_path.with_suffix(".json")
         tmp = side.with_name(side.name + ".tmp")
-        with open(tmp, "w") as f:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
             json.dump(meta, f, indent=1)
-        os.replace(tmp, side)
+        replace_file(tmp, side)
 
     @classmethod
     def load(cls, csv_path):
@@ -177,7 +345,7 @@ class FrameIndex:
         side = csv_path.with_suffix(".json")
         if not csv_path.exists() or not side.exists():
             raise SystemExit(f"Frame table not found ({csv_path.name} and its .json). Run index_video.py first.")
-        with open(side) as f:
+        with open(side, encoding="utf-8") as f:
             meta = json.load(f)
         check_major_version(meta.get("pipeline_version"), side.name)
         arr = np.loadtxt(csv_path, delimiter=",", skiprows=1, usecols=(1, 4), dtype=np.int64)
@@ -353,7 +521,7 @@ class MarksStore:
     def __init__(self, path, case_id=""):
         self.path = Path(path)
         if self.path.exists():
-            with open(self.path) as f:
+            with open(self.path, encoding="utf-8") as f:
                 self.data = json.load(f)
             if self.data.get("schema_version") != SCHEMA_VERSION:
                 raise SystemExit(f"{self.path.name}: unsupported schema_version {self.data.get('schema_version')}")
@@ -419,16 +587,20 @@ class MarksStore:
         return marked, skipped, len(frames) - marked - skipped
 
     def save(self):
-        """Atomic save: write a temp file, keep the previous version as .bak, then replace."""
+        """Atomic save: write a temp file, keep the previous version as .bak, then replace.
+
+        Since 3.1.0 the previous version is COPIED to .bak (v3.0.0 renamed it). The marks file therefore never
+        goes missing between two steps, even if the second step fails because another program holds the file open;
+        the content of the file and of the .bak is the same as before."""
         self.data["pipeline_version"] = PIPELINE_VERSION
         tmp = self.path.with_name(self.path.name + ".tmp")
-        with open(tmp, "w") as f:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
             json.dump(self.data, f, indent=1)
             f.flush()
             os.fsync(f.fileno())
         if self.path.exists():
-            os.replace(self.path, self.path.with_name(self.path.name + ".bak"))
-        os.replace(tmp, self.path)
+            copy_file(self.path, self.path.with_name(self.path.name + ".bak"))
+        replace_file(tmp, self.path)
 
 
 # ------------------------------------------------- selected force rows ---------
@@ -554,7 +726,7 @@ def previous_reference(case_id, label, base):
         if not path.exists():
             continue
         try:
-            cal = json.loads(path.read_text())
+            cal = json.loads(path.read_text(encoding="utf-8"))
             p1, p2 = cal["landmark_coords_p1"], cal["landmark_coords_p2"]
             stored = cal["calibration_frame"]
         except (OSError, ValueError, KeyError):
@@ -628,7 +800,7 @@ def load_plan(force_dir, case_id, check_version=True):
     path = plan_path(force_dir, case_id)
     if not path.exists():
         return None
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         plan = json.load(f)
     if plan.get("schema_version") != PLAN_SCHEMA_VERSION:
         raise SystemExit(f"{path.name}: unsupported schema_version {plan.get('schema_version')}")

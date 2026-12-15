@@ -50,7 +50,8 @@ def main(argv=None):
     for letter in "ABCDEFGHI":
         ws.column_dimensions[letter].width = 16
     out.parent.mkdir(parents=True, exist_ok=True)
-    wb.save(out)
+    with fl.explain_locked(out):
+        wb.save(out)
     print(f"Saved: {out}\nFill in the Point A-D start and end times (HH:MM:SS, video time) for: {', '.join(args.case_ids)}")
 
 
