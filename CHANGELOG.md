@@ -69,6 +69,8 @@ whether an update matters to them.
   force files of four real cases (parsing and force selection); and, for a real 5.9 GB video (H.264, 1280 x 1024, 30 fps), the frame
   table, the measurement plan and the camera check on real frames.
 - 15 awkward force files (null instrument, decimal times, a byte-order mark, empty arms, a fifth arm, and others): all are read.
+- Files written by 3.0.0 are read by 3.1.0 and the reverse: on the sample case, `--verify`, resuming the marking, re-planning and the merge work in both directions, and the per-frame table is identical.
+- The permanent Zenodo link `10.5281/zenodo.23288183` resolves to this software's record (it currently shows 3.0.0, `10.5281/zenodo.23650698`).
 - The commands of the Mac guide, run in zsh on the sample case in a fresh environment: every step ran and printed what the guide shows.
 - Not verified: the workflow in `.github/workflows/tests.yml` had not run when this entry was written (it needs a push); nothing has been run on
   a Windows computer; the click windows were not driven by a person on Windows.

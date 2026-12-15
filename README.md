@@ -81,7 +81,7 @@ New in 3.1.0. Written for a Windows 10 or 11 computer with a 64-bit Intel or AMD
    (Source code, zip), extract it, then move the folder to drive C: and rename it to exactly **`hiatal-tension-pipeline`**, so that it is
    `C:\hiatal-tension-pipeline`: a short path, outside OneDrive. OneDrive can keep large files online only, and the pipeline then cannot
    read them.
-3. **Create the environment and install** (about 150 MB, five minutes). Nothing is "activated" on Windows, so PowerShell's script
+3. **Create the environment and install** (about 110 MB to download, five minutes). Nothing is "activated" on Windows, so PowerShell's script
    policy never matters:
    ```powershell
    cd C:\hiatal-tension-pipeline

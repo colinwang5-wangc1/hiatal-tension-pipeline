@@ -59,6 +59,9 @@ jobs:
           python-version: "3.14"
       - name: Guide, Setup 4 and 5 (environment, sample check, window support)
         run: |
+          # GitHub starts PowerShell steps with errors set to "stop"; Windows PowerShell 5.1 then fails on harmless text a program
+          # prints to its error stream (pip's "new version available" notice). Exit codes are checked explicitly below instead.
+          $ErrorActionPreference = "Continue"
           python --version
           python -m venv .venv
           if ($LASTEXITCODE -ne 0) { throw "venv failed" }
