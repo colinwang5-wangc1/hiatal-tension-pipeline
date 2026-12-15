@@ -33,6 +33,7 @@ import framelib
 
 
 def seconds_to_hms(seconds: int) -> str:
+    seconds = int(seconds)           # a decimal time stamp (12.5) used to stop the program with a format error
     h = seconds // 3600
     m = (seconds % 3600) // 60
     s = seconds % 60
@@ -54,7 +55,7 @@ def parse_arm(arm_name: str, data: list) -> pd.DataFrame:
             "Seconds":     x,
             "Force (N)":   y,
             "Arm":         arm_name,
-            "Instrument":  z.get("instrument", "") if z else "",
+            "Instrument":  (z.get("instrument") or "") if z else "",    # a null instrument is "no instrument" (it used to crash the program)
             "Sensitivity": z.get("sensitivity", "") if z else "",
         }
         rows.append(row)
@@ -81,7 +82,7 @@ def main(argv=None):
     patient_id = args.patient_id if args.patient_id else json_path.stem
     out_dir = json_path.parent
 
-    with open(json_path) as f:
+    with open(json_path, encoding="utf-8-sig") as f:      # -sig: also reads a file that starts with a byte-order mark
         data = json.load(f)
 
     print(f"Arms found: {list(data.keys())}")
@@ -102,7 +103,7 @@ def main(argv=None):
         df_active = df[df["Instrument"] != ""].copy()
 
         print(f"\n  {arm_name}: {len(df)} total entries, {len(df_active)} with instrument active")
-        print(f"    Time range: {df['Timestamp'].iloc[0]} → {df['Timestamp'].iloc[-1]}")
+        print(f"    Time range: {df['Timestamp'].iloc[0]} -> {df['Timestamp'].iloc[-1]}")
         if not df_active.empty:
             instruments = df_active["Instrument"].unique()
             print(f"    Instruments: {', '.join(instruments)}")
@@ -113,8 +114,10 @@ def main(argv=None):
         csv_path  = out_dir / f"{patient_id}_{arm_name}_force.csv"
 
         cols = ["Timestamp", "Seconds", "Force (N)", "Arm", "Instrument", "Sensitivity"]
-        df[cols].to_excel(xlsx_path, index=False)
-        df[cols].to_csv(csv_path, index=False)
+        with framelib.explain_locked(xlsx_path):
+            df[cols].to_excel(xlsx_path, index=False)
+        with framelib.explain_locked(csv_path):
+            df[cols].to_csv(csv_path, index=False, lineterminator="\n")     # LF on every system (pandas would write CRLF on Windows)
         print(f"    Saved: {xlsx_path}")
         print(f"    Saved: {csv_path}")
 
@@ -124,7 +127,8 @@ def main(argv=None):
     if all_dfs:
         combined = pd.concat(all_dfs, ignore_index=True).sort_values(["Arm", "Seconds"])
         combined_path = out_dir / f"{patient_id}_all_arms_force.xlsx"
-        combined.to_excel(combined_path, index=False)
+        with framelib.explain_locked(combined_path):
+            combined.to_excel(combined_path, index=False)
         print(f"\nCombined file saved: {combined_path}")
         print(f"Total rows: {len(combined)}")
 

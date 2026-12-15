@@ -92,7 +92,7 @@ def run(case_id="SAMPLE001", fresh=False, quiet=False):
         if not quiet:
             print("[0] make_sample_case.py")
         mk.build(case_id, ROOT, quiet=True)
-    truth = json.loads(truth_path.read_text())
+    truth = json.loads(truth_path.read_text(encoding="utf-8"))
     video = case_dir / truth["video"]["file"]
     sheet = case_dir / "sample_tracking_sheet.xlsx"
     knots = [tuple(k) for k in truth["gap_knots_s_mm"]]
@@ -114,13 +114,13 @@ def run(case_id="SAMPLE001", fresh=False, quiet=False):
     print("\nChecking the results against the known truth")
     rep = Report()
 
-    meta = json.loads((fd / f"{case_id}_frame_times.json").read_text())
+    meta = json.loads((fd / f"{case_id}_frame_times.json").read_text(encoding="utf-8"))
     rep.check("frame table has every frame of the video", meta["frames"] == truth["video"]["frames"],
               f"{meta['frames']} frames")
     rep.check("frame rate read from the stored timestamps is 29.97, not 30",
               abs(meta["mean_fps"] - truth["video"]["fps"]) < 1e-3, f"{meta['mean_fps']:.5f} fps")
 
-    force = json.loads((fd / f"{case_id}_force_raw.json").read_text())
+    force = json.loads((fd / f"{case_id}_force_raw.json").read_text(encoding="utf-8"))
     present = {a: {e["x"] for e in force[a]} for a in ("USM1", "USM3")}
     seconds = present["USM1"] | present["USM3"]
     sel = {r["Point"]: r for r in sheet_rows(fd / f"{case_id}_points_ABCD_force.xlsx", "Selection") if r["Point"] in list("ABCD")}
@@ -130,9 +130,9 @@ def run(case_id="SAMPLE001", fresh=False, quiet=False):
         ok &= sel[p]["Window rows"] == want and sel[p]["Buffer-before rows"] > 0 and sel[p]["Buffer-after rows"] > 0
     rep.check("force samples selected per window, with buffer rows on both sides", ok)
 
-    plan = json.loads((fd / f"{case_id}_measurement_plan.json").read_text())
+    plan = json.loads((fd / f"{case_id}_measurement_plan.json").read_text(encoding="utf-8"))
     planned = sum(v["planned_frames"] for v in plan["points"].values())
-    marks = json.loads((fd / f"{case_id}_frame_marks.json").read_text())
+    marks = json.loads((fd / f"{case_id}_frame_marks.json").read_text(encoding="utf-8"))
     records = [r for pt in marks["points"].values() for r in pt["frames"].values()]
     n_marked = sum(1 for r in records if not r.get("skipped"))
     camera_skips = [r for r in records if r.get("skipped")]
@@ -144,13 +144,13 @@ def run(case_id="SAMPLE001", fresh=False, quiet=False):
     frames_dir = case_dir / "calibration_frames"
     ok = True
     for p, k in truth["calibration_frames"].items():
-        sidecar = json.loads((frames_dir / f"{case_id}_{p}_frame{k}.json").read_text())
+        sidecar = json.loads((frames_dir / f"{case_id}_{p}_frame{k}.json").read_text(encoding="utf-8"))
         ok &= sidecar["frame"] == k and sidecar["is_default_frame"] and sidecar["position"] == "buffer-before"
     rep.check("each point's calibration frame is the first frame of its buffer, exported exactly",
               ok, f"frames {sorted(truth['calibration_frames'].values())}")
 
     import csv
-    with open(fd / f"{case_id}_frame_distances.csv", newline="") as f:
+    with open(fd / f"{case_id}_frame_distances.csv", encoding="utf-8", newline="") as f:
         table = list(csv.DictReader(f))
     frames = [r for r in table if r["status"] == "marked"]
     # the true gap as the camera shows it: the gap times the zoom at that frame's stored time (1.0 when the view is steady;
@@ -190,7 +190,8 @@ def run(case_id="SAMPLE001", fresh=False, quiet=False):
               len(table) == planned and len({(r["point"], r["frame"]) for r in table}) == len(table),
               f"{len(table)} rows for {planned} planned frames")
 
-    pts_index = {int(r["frame"]): int(r["pts"]) for r in csv.DictReader(open(fd / f"{case_id}_frame_times.csv", newline=""))}
+    with open(fd / f"{case_id}_frame_times.csv", encoding="utf-8", newline="") as f:
+        pts_index = {int(r["frame"]): int(r["pts"]) for r in csv.DictReader(f)}
     tb_num, tb_den = (int(v) for v in meta["time_base"].split("/"))
     first_pts = min(pts_index.values())
     bad_pts = [r for r in table if int(r["pts"]) != pts_index[int(r["frame"])]

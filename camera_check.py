@@ -163,12 +163,13 @@ def _read_reply(proc, errlog):
 def _worker(reference_path):
     """Child process: read the calibration image, then register each frame sent on stdin and reply with one JSON line."""
     import cv2
+    import framelib as fl
 
     def reply(obj):
         sys.stdout.write(json.dumps(obj) + "\n")
         sys.stdout.flush()
 
-    ref = cv2.imread(str(reference_path), cv2.IMREAD_GRAYSCALE)
+    ref = fl.imread_any_path(reference_path, cv2.IMREAD_GRAYSCALE)   # also opens paths with accented letters on Windows
     if ref is None:
         reply({"error": f"cannot read the calibration image: {reference_path}"})
         return 1

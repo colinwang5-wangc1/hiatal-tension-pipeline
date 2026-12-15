@@ -40,6 +40,13 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+
+def _write(path, text):
+    """UTF-8 text with Unix line endings (Path.write_text(newline=) needs Python 3.10; the pipeline supports 3.9)."""
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
 WIDTH, HEIGHT = 480, 270
 FPS = Fraction(30000, 1001)
 DURATION_S = 150.0
@@ -193,7 +200,7 @@ def build(case_id="SAMPLE001", root=ROOT, quiet=False):
             e = E_USM1 if arm == "USM1" else E_USM3
             force[arm].append({"x": x, "y": round(force_n(x, e), 4),
                                "z": {"sensitivity": "Medium", "instrument": "sample instrument"}})
-    (fd / f"{case_id}_force_raw.json").write_text(json.dumps(force))
+    _write(fd / f"{case_id}_force_raw.json", json.dumps(force))
 
     # tracking sheet, as an operator would fill it in (whole seconds, video time)
     wb = openpyxl.Workbook()
@@ -215,10 +222,9 @@ def build(case_id="SAMPLE001", root=ROOT, quiet=False):
                 "mode": mode, "px_per_mm": ppm, "mm_per_px": round(1 / ppm, 6), "landmark_px": round(10.0 * ppm, 2),
                 "landmark_mm": 10.0, "landmark_coords_p1": [int(xl), int(cy)], "landmark_coords_p2": [int(xr), int(cy)],
                 "stands_in_for": "an operator clicking a ruler and two landmarks"}
-    (fd / f"{case_id}_calibration.json").write_text(json.dumps(cal("calibration", PX_PER_MM["A"], "ruler", RULER_TIME_S), indent=2))
+    _write(fd / f"{case_id}_calibration.json", json.dumps(cal("calibration", PX_PER_MM["A"], "ruler", RULER_TIME_S), indent=2))
     for p, ppm in PX_PER_MM.items():
-        (fd / f"{case_id}_{p}_calibration.json").write_text(
-            json.dumps(cal(p, ppm, "landmark_only", WINDOW_STARTS[p] - BUFFER_S), indent=2))
+        _write(fd / f"{case_id}_{p}_calibration.json", json.dumps(cal(p, ppm, "landmark_only", WINDOW_STARTS[p] - BUFFER_S), indent=2))
 
     truth = {
         "case_id": case_id, "video": {"file": video.name, "frames": n_frames, "fps": float(FPS),
@@ -230,7 +236,7 @@ def build(case_id="SAMPLE001", root=ROOT, quiet=False):
         "note": "force = modulus * (open gap - gap) / open gap; the gap closes linearly across each window; "
                 "the camera zooms in by zoom_event['zoom'] between its t0 and t1 (with linear ramps)",
     }
-    (case_dir / "ground_truth.json").write_text(json.dumps(truth, indent=1))
+    _write(case_dir / "ground_truth.json", json.dumps(truth, indent=1))
     if not quiet:
         print(f"Sample case written to {case_dir}")
     return truth

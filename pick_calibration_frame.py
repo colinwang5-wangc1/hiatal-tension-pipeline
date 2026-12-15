@@ -181,6 +181,7 @@ def main(argv=None):
           f"{picker.lo} to {picker.hi}. Default frame (start of the buffer): {picker.default_frame}.")
 
     import matplotlib.pyplot as plt
+    fl.require_window_backend()
     with fl.FrameReader(video, index) as reader:
         def export(frame):
             png, info = ecf.export_frame(video, index, args.case_id, args.point, seg, frame)
@@ -191,7 +192,7 @@ def main(argv=None):
         plt.show()
     if state["exported"] is None:
         sys.exit("No frame exported: the window was closed without pressing Enter.")
-    print(f"Next: python3 calibrate_reference.py \"{state['exported']}\" {args.case_id} {args.point}")
+    print(f"Next: {fl.PY_CMD} calibrate_reference.py \"{state['exported']}\" {args.case_id} {args.point}")
 
 
 if __name__ == "__main__":

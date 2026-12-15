@@ -55,7 +55,6 @@ Usage:
 
 import argparse
 import csv
-import os
 import sys
 from pathlib import Path
 
@@ -285,11 +284,12 @@ def main(argv=None):
 
     tmp = out_xlsx.with_name(out_xlsx.name + ".tmp")
     wb.save(tmp)
-    os.replace(tmp, out_xlsx)
-    with open(out_csv, "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(columns)
-        w.writerows(table)
+    fl.replace_file(tmp, out_xlsx)
+    with fl.explain_locked(out_csv):
+        with open(out_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(columns)
+            w.writerows(table)
     print(f"Saved: {out_xlsx}")
     print(f"Saved: {out_csv}")
 

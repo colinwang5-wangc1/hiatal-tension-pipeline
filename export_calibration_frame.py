@@ -90,7 +90,7 @@ def export_frame(video, index, case_id, label, seg, frame, out=None):
         "crc32": f"{fl.frame_crc32(rgb):08x}", "width": int(rgb.shape[1]), "height": int(rgb.shape[0]),
         "exported": fl.utc_now(),
     }
-    png.with_suffix(".json").write_text(json.dumps(info, indent=2))
+    fl.write_text_lf(png.with_suffix(".json"), json.dumps(info, indent=2))
     return png, info
 
 
@@ -133,7 +133,7 @@ def main(argv=None):
         print(f"Ruler frame: frame {info['frame']}, video time {info['video_time']}, {info['width']} x {info['height']}, "
               f"CRC32 {info['crc32']}")
         print(f"Saved: {png}")
-        print(f"Next: python3 calibrate_reference.py \"{png}\" {case_id}")
+        print(f"Next: {fl.PY_CMD} calibrate_reference.py \"{png}\" {case_id}")
         return
     if args.time is not None:
         sys.exit("ERROR: --time is only for the ruler frame; use --frame N to choose a frame of a point")
@@ -151,7 +151,7 @@ def main(argv=None):
               f"{'before' if info['seconds_from_window_start'] < 0 else 'after'} the window start "
               f"({info['position']}). The deviation is recorded in {png.with_suffix('.json').name}.")
     print(f"Saved: {png}")
-    print(f"Next: python3 calibrate_reference.py \"{png}\" {case_id} {label}")
+    print(f"Next: {fl.PY_CMD} calibrate_reference.py \"{png}\" {case_id} {label}")
 
 
 if __name__ == "__main__":
