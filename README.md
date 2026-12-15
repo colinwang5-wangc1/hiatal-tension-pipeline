@@ -1,5 +1,8 @@
 # Hiatal Tension Pipeline
 
+[![tests](https://github.com/colinwang5-wangc1/hiatal-tension-pipeline/actions/workflows/tests.yml/badge.svg)](https://github.com/colinwang5-wangc1/hiatal-tension-pipeline/actions/workflows/tests.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23288183.svg)](https://doi.org/10.5281/zenodo.23288183)
+
 **Version 3.1.0** (see [CHANGELOG.md](CHANGELOG.md)). Supports **macOS and Windows** (Windows support is new in 3.1.0): see [Which system are you on?](#which-system-are-you-on).
 
 **Archived and citable.** Every release is archived on Zenodo. The permanent link that always leads to the latest version is

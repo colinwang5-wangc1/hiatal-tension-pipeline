@@ -20,7 +20,7 @@ whether an update matters to them.
   runs the commands of the Windows guide on the sample case.
 - **[both]** `tests/test_windows_support.py` (25 tests): each guards a place where Windows differs from macOS, and the three fixes below.
 
-### Fixed (each stopped 3.0.0 on a valid force file; none can change a file that already worked)
+### Fixed (none of these can change a file that already worked)
 - **[both]** A force entry whose instrument is `null` made `parse_force_api.py` stop with `TypeError: sequence item 0: expected str
   instance, float found`. A rater hit it on a real case (Step 3). It is now read as "no instrument". Step 4 and later steps never
   used Step 3's files, so results were not affected by the crash; the missing Step 3 files are now written.
@@ -34,8 +34,9 @@ whether an update matters to them.
 ### Changed
 - **[both]** The arrow `->` replaces `→` in printed lines and window labels. Output sent through a pipe is cp1252 on Windows,
   which has no arrow: `parse_force_api.py` stopped on it, and so did `examples/run_sample.py`, which pipes every step.
-- **[both]** Every text file is opened as UTF-8, and JSON, marks, plan and CSV files are written with Unix line endings, so a file made
-  on Windows is byte for byte the same as one made on a Mac. A character the console cannot show prints as `?` instead of stopping.
+- **[both]** Every text file is opened as UTF-8 and written with the same line endings on every system (Unix line endings; the merged
+  table's CSV keeps the CSV standard's CRLF, as before), so a text file made on Windows can be compared directly with one made on a Mac.
+  A character the console cannot show prints as `?` instead of stopping.
 - **[Windows]** Saving over a file another program has open (Excel, a preview, OneDrive, a virus scanner) waits up to 5 seconds and then
   stops with one message naming the file; elsewhere a permission error is raised unchanged, as before.
 - **[both]** The `Next:` hints the programs print name the interpreter that works: `python3` on macOS and Linux,
@@ -64,9 +65,9 @@ whether an update matters to them.
 - macOS (Apple silicon), Python 3.14.3, the exact versions of `requirements-tested.txt`: all 241 tests (216 from 3.0.0 and 25 new), and
   the sample run (`ALL CHECKS PASSED`). With every Python process forced to read and print cp1252 (what Windows does when output goes
   through a pipe) all 241 tests pass as well; 3.0.0 fails 3 of its 216 under that condition.
-- Python 3.9.2 (the minimum package versions of `requirements.txt`) and Python 3.12.13: all 241 tests.
+- Python 3.9.2 (the minimum package versions of `requirements.txt`) and Python 3.12.13 (the newest compatible versions): all 241 tests.
 - Outputs identical to 3.0.0, apart from the version stamp: the sample case (32 files, 4,993 CSV rows, 11,249 workbook cells); the raw
-  force files of four real cases (parsing and force selection); and, for a real 5.9 GB video (H.264, 1280 x 1024, 30 fps), the frame
+  force files of four real cases (parsing for all four, and force selection for the one whose times were in the tracking sheet); and, for a real 5.9 GB video (H.264, 1280 x 1024, 30 fps), the frame
   table, the measurement plan and the camera check on real frames.
 - 15 awkward force files (null instrument, decimal times, a byte-order mark, empty arms, a fifth arm, and others): all are read.
 - Files written by 3.0.0 are read by 3.1.0 and the reverse: on the sample case, `--verify`, resuming the marking, re-planning and the merge work in both directions, and the per-frame table is identical.
