@@ -1,6 +1,6 @@
 # Hiatal Tension Pipeline
 
-**Version 3.1.0** (see [CHANGELOG.md](CHANGELOG.md)). Runs on **macOS and Windows**: see [Which system are you on?](#which-system-are-you-on).
+**Version 3.1.0** (see [CHANGELOG.md](CHANGELOG.md)). Supports **macOS and Windows** (Windows support is new in 3.1.0): see [Which system are you on?](#which-system-are-you-on).
 
 **Archived and citable.** Every release is archived on Zenodo. The permanent link that always leads to the latest version is
 [10.5281/zenodo.23288183](https://doi.org/10.5281/zenodo.23288183); each version also has its own DOI (version 3.0.0:
@@ -536,7 +536,8 @@ All under `Videos/<case_id>/` (nothing is overwritten except by re-running the s
 environments (nothing inherited) installed from `requirements.txt` alone, on Python 3.9, 3.10, 3.12 and 3.14 (macOS, Apple
 silicon). The Python 3.9 environment resolves to exactly the minimum versions in the table below (numpy 2.0.2, matplotlib 3.9.4,
 pandas 2.3.3, av 15.1.0, pillow 11.3.0, opencv-python 5.0.0.93), so the minimums are tested; one test is skipped there because the
-OpenCV build for that Python has no mp4 writer (see below). Linux and other systems have not been tested, and the clicking windows have been
+OpenCV build for that Python has no mp4 writer (see below). Version 3.1.0 was re-run on Python 3.9.2 (the minimum versions), 3.12.13
+and 3.14.3 (macOS, Apple silicon), all 241 tests passing, and the same suite runs on Windows and macOS in GitHub Actions. Linux and other systems have not been tested, and the clicking windows have been
 driven headlessly only.
 
 **Windows (3.1.0).** Every package in `requirements-tested.txt` has a Windows x64 wheel for Python 3.14 (checked with `pip download
