@@ -4,7 +4,76 @@ Versions follow `MAJOR.MINOR.PATCH`. A change of MAJOR version means file format
 files written by another major version are not read. The current version is in `VERSION`; every output file records
 the version that wrote it.
 
-## 3.0.0 - the pipeline ends at the per-frame table (development copy, not yet released)
+## 3.1.0 - Windows support, and force files that stopped 3.0.0 (prepared 2026-12-14, not yet released)
+
+Same measurements as 3.0.0. On macOS the sample case, four real force files, the frame table and measurement plan of a real
+video and the camera check on its real frames give identical outputs. The MAJOR version is unchanged, so files from 3.0.0 and
+3.1.0 are read by each other. Each entry is tagged **[Windows]**, **[Mac]** or **[both]** so that a user of one system can see
+whether an update matters to them.
+
+### Added
+- **[Windows]** Windows 10 and 11 (64-bit Intel or AMD) are supported, with a rater guide (`docs/`) and a quick start in the README.
+  Windows differs from macOS in how it reads and writes text, in how it treats a file another program has open, in the shell
+  (PowerShell does not expand `*` and has no `python3`), and in how OpenCV opens a path with accented letters. See *Changed*.
+- **[both]** `docs/`: the rater guides for Mac and for Windows, for this version.
+- **[both]** `.github/workflows/tests.yml`: the whole test suite runs on Windows and on macOS for every change, and the Windows job also
+  runs the commands of the Windows guide on the sample case.
+- **[both]** `tests/test_windows_support.py` (25 tests): each guards a place where Windows differs from macOS, and the three fixes below.
+
+### Fixed (each stopped 3.0.0 on a valid force file; none can change a file that already worked)
+- **[both]** A force entry whose instrument is `null` made `parse_force_api.py` stop with `TypeError: sequence item 0: expected str
+  instance, float found`. A rater hit it on a real case (Step 3). It is now read as "no instrument". Step 4 and later steps never
+  used Step 3's files, so results were not affected by the crash; the missing Step 3 files are now written.
+- **[both]** Decimal time stamps (`"x": 12.5`) stopped `parse_force_api.py` (`Unknown format code 'd' for object of type 'float'`).
+  The Seconds column keeps the raw value.
+- **[both]** A UTF-8 byte-order mark at the start of the force JSON (added by some Windows editors when a file is re-saved) stopped
+  `parse_force_api.py` and `extract_point_forces.py` (`Unexpected UTF-8 BOM`). It is now accepted.
+- **[both]** The marks file was moved to `.bak` before the new one was moved in; a failure in between left no marks file. The previous
+  version is now copied to `.bak`, so `<case_id>_frame_marks.json` is always there. The saved content is the same.
+
+### Changed
+- **[both]** The arrow `->` replaces `→` in printed lines and window labels. Output sent through a pipe is cp1252 on Windows,
+  which has no arrow: `parse_force_api.py` stopped on it, and so did `examples/run_sample.py`, which pipes every step.
+- **[both]** Every text file is opened as UTF-8, and JSON, marks, plan and CSV files are written with Unix line endings, so a file made
+  on Windows is byte for byte the same as one made on a Mac. A character the console cannot show prints as `?` instead of stopping.
+- **[Windows]** Saving over a file another program has open (Excel, a preview, OneDrive, a virus scanner) waits up to 5 seconds and then
+  stops with one message naming the file; elsewhere a permission error is raised unchanged, as before.
+- **[both]** The `Next:` hints the programs print name the interpreter that works: `python3` on macOS and Linux,
+  `.\.venv\Scripts\python.exe` on Windows.
+- **[both]** `calibrate_reference.py` expands a `*` or `?` in the picture name itself (zsh already did; PowerShell and cmd do not):
+  one match is used, none or several stop with advice. The calibration file stores the picture path with forward slashes.
+- **[both]** Pictures are read with `numpy.fromfile` and `cv2.imdecode` instead of `cv2.imread`, so a path with accented or non-Latin
+  letters works on Windows. Same decoder and identical pixels (tested, including on real frames).
+- **[both]** The interactive tools stop with a clear message when matplotlib has no window backend (on Windows: Python installed
+  without "tcl/tk and IDLE"), instead of opening nothing.
+- **[both]** `README.md`, the five wording points decided on 2026-11-10 (the start and end of a point is the pulling on the suture tails
+  after the suture is placed, not the tying; the click target is the suture's entry into the crus, and an unclear entry point is
+  skipped; "left crus" is the patient's left; the two landmark vessels are the rater's choice), plus: the header no longer says "not
+  yet released", Python 3.14 (the tested version) is recommended instead of 3.13, the python.org installer may ask for the Mac
+  password, and the Zenodo DOIs are given.
+- **[both]** `requirements.txt` and `requirements-tested.txt` headers: Windows commands, and the Windows wheel check.
+
+### Not changed, and still open
+- The on-screen text of the marking window and the skip-reason labels (`h` "landmark hidden") are as in 3.0.0.
+- The README still has two placeholders: the manuscript citation and the link to the guide for downloading the force file and video.
+- Windows on ARM cannot install the pinned versions (`opencv-python==5.0.0.93` has no Windows ARM64 wheel).
+- Not yet tried by a person on a real Windows screen: the click windows (calibrate, pick a frame, mark), and the handling of a file
+  open in Excel.
+
+### Verified before release (2026-12-14)
+- macOS (Apple silicon), Python 3.14.3, the exact versions of `requirements-tested.txt`: all 241 tests (216 from 3.0.0 and 25 new), and
+  the sample run (`ALL CHECKS PASSED`). With every Python process forced to read and print cp1252 (what Windows does when output goes
+  through a pipe) all 241 tests pass as well; 3.0.0 fails 3 of its 216 under that condition.
+- Python 3.9.2 (the minimum package versions of `requirements.txt`) and Python 3.12.13: all 241 tests.
+- Outputs identical to 3.0.0, apart from the version stamp: the sample case (32 files, 4,993 CSV rows, 11,249 workbook cells); the raw
+  force files of four real cases (parsing and force selection); and, for a real 5.9 GB video (H.264, 1280 x 1024, 30 fps), the frame
+  table, the measurement plan and the camera check on real frames.
+- 15 awkward force files (null instrument, decimal times, a byte-order mark, empty arms, a fifth arm, and others): all are read.
+- The commands of the Mac guide, run in zsh on the sample case in a fresh environment: every step ran and printed what the guide shows.
+- Not verified: the workflow in `.github/workflows/tests.yml` had not run when this entry was written (it needs a push); nothing has been run on
+  a Windows computer; the click windows were not driven by a person on Windows.
+
+## 3.0.0 - the pipeline ends at the per-frame table (released 2026-10-25, Zenodo 10.5281/zenodo.23650698)
 
 Versions 2.0.0 and 2.1.0 were never released, so 3.0.0 is the first release of the per-frame workflow; 1.0.0 (GitHub tag
 `v1.0.0`, Zenodo 10.5281/zenodo.23288184) stays the citable baseline. Removing a stage changes the run order, which is a MAJOR

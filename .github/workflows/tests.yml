@@ -1,0 +1,128 @@
+# Runs the whole test suite on Windows and on macOS for every change, and on Windows also runs the commands of the Windows rater
+# guide (docs/) on the sample case, in Windows PowerShell 5.1 (the one every Windows computer has) and in PowerShell 7.
+# Only the synthetic sample case is used: no patient data is ever in this repository or in these runs.
+#
+# What it cannot test: the click windows (nobody is there to click), a real Excel holding a file open, and real video from a case.
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MPLBACKEND: Agg
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  tests:
+    name: tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        python: ["3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the exact tested versions
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-tested.txt
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Sample case, every stage (expects ALL CHECKS PASSED)
+        run: python examples/run_sample.py
+
+  windows-guide:
+    name: Windows guide commands (${{ matrix.shell }})
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]        # powershell = Windows PowerShell 5.1, pwsh = PowerShell 7
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Guide, Setup 4 and 5 (environment, sample check, window support)
+        run: |
+          python --version
+          python -m venv .venv
+          if ($LASTEXITCODE -ne 0) { throw "venv failed" }
+          .\.venv\Scripts\python.exe -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
+          .\.venv\Scripts\python.exe -m pip install -r requirements-tested.txt
+          if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
+          .\.venv\Scripts\python.exe examples\run_sample.py
+          if ($LASTEXITCODE -ne 0) { throw "sample run failed" }
+          .\.venv\Scripts\python.exe -c "import tkinter; print('window support OK')"
+          if ($LASTEXITCODE -ne 0) { throw "tkinter missing" }
+      - name: Guide, Part 3 (the start-up lines, then every command that needs no click)
+        run: |
+          # GitHub starts PowerShell steps with errors set to "stop"; in Windows PowerShell 5.1 that would turn a harmless warning
+          # printed by a program (matplotlib has no window here) into a failure. Exit codes are checked explicitly below instead.
+          $ErrorActionPreference = "Continue"
+          # the start-up lines of the guide; only VIDEO differs (the guide uses C:\hiatal-tension-pipeline)
+          $CASE = "CASE001"
+          $PY = ".\.venv\Scripts\python.exe"
+          $VIDEO = "$PWD\Videos\$CASE\video.mp4"
+          $FORCE = "Videos\$CASE\force_data"
+          $FRAMES = "Videos\$CASE\calibration_frames"
+          $env:MPLBACKEND = "Agg"
+
+          # a made-up case stands in for Step 1 (the files a rater puts in by hand)
+          & $PY examples\make_sample_case.py $CASE
+          if ($LASTEXITCODE -ne 0) { throw "sample case failed" }
+          Move-Item "Videos\$CASE\${CASE}_video.mp4" "Videos\$CASE\video.mp4"
+          Copy-Item "Videos\$CASE\sample_tracking_sheet.xlsx" "Hiatal tension patients.xlsx"
+          New-Item -ItemType Directory -Force -Path $FORCE
+          dir "Videos\$CASE"
+          dir $FORCE
+
+          # Step 2 (the tracking sheet command; its output goes to a temporary file because one already exists)
+          & $PY make_tracking_sheet.py CASE002 --out "$env:RUNNER_TEMP\tracking_test.xlsx"
+          if ($LASTEXITCODE -ne 0) { throw "make_tracking_sheet failed" }
+
+          # Step 3
+          & $PY index_video.py "$VIDEO" $CASE
+          if ($LASTEXITCODE -ne 0) { throw "index_video failed" }
+          & $PY parse_force_api.py "$FORCE\${CASE}_force_raw.json" $CASE
+          if ($LASTEXITCODE -ne 0) { throw "parse_force_api failed" }
+
+          # Step 4 (--yes: no keyboard here to answer the stride questions)
+          & $PY extract_point_forces.py $CASE
+          if ($LASTEXITCODE -ne 0) { throw "extract_point_forces failed" }
+          & $PY plan_measurements.py $CASE --yes
+          if ($LASTEXITCODE -ne 0) { throw "plan_measurements failed" }
+
+          # Steps 5a and 6a
+          & $PY export_calibration_frame.py "$VIDEO" $CASE ruler --time 00:00:05
+          if ($LASTEXITCODE -ne 0) { throw "export ruler frame failed" }
+          & $PY export_calibration_frame.py "$VIDEO" $CASE A
+          if ($LASTEXITCODE -ne 0) { throw "export point A frame failed" }
+
+          # Steps 5b and 6b: the picture is given with a * (PowerShell does not expand it). There is no window here, so the program
+          # must get as far as "No calibration saved"; "cannot read the image" or "no file matches" would mean the * was not expanded.
+          $out = & $PY calibrate_reference.py "$FRAMES\${CASE}_ruler_frame*.png" $CASE 2>&1 | Out-String
+          Write-Host $out
+          if ($out -notmatch "No calibration saved") { throw "the * in the calibration picture name was not expanded" }
+
+          # the sample case brings its own calibrations, standing in for the clicks of Steps 5 and 6
+          Get-ChildItem "Videos\$CASE\force_data\*_calibration.json" | ForEach-Object { Write-Host $_.Name }
+
+          # Step 7, listing only (there is no window to click in)
+          & $PY mark_suture_entry.py "$VIDEO" $CASE A --list
+          if ($LASTEXITCODE -ne 0) { throw "mark_suture_entry --list failed" }
