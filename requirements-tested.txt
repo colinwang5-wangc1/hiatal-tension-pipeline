@@ -3,6 +3,9 @@
 #     pip install -r requirements.txt
 # on Python 3.14, macOS (Apple silicon). The full unit-test suite and the sample-data run passed in it.
 # To reproduce it:   pip install -r requirements-tested.txt
+# Windows (3.1.0): a Windows x64 wheel for Python 3.14 exists for every package below (checked 2026-12-14 with
+#     pip download --platform win_amd64 --python-version 3.14 --only-binary=:all: --no-deps -r requirements-tested.txt).
+#     There is no Windows-on-ARM wheel for opencv-python==5.0.0.93. The test suite runs on Windows in GitHub Actions.
 av==19.0.2
 contourpy==1.4.0
 cycler==0.12.1

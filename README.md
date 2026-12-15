@@ -1,6 +1,12 @@
 # Hiatal Tension Pipeline
 
-**Version 3.0.0** (development copy, not yet released; see [CHANGELOG.md](CHANGELOG.md)).
+**Version 3.1.0** (see [CHANGELOG.md](CHANGELOG.md)). Runs on **macOS and Windows**: see [Which system are you on?](#which-system-are-you-on).
+
+**Archived and citable.** Every release is archived on Zenodo. The permanent link that always leads to the latest version is
+[10.5281/zenodo.23288183](https://doi.org/10.5281/zenodo.23288183); each version also has its own DOI (version 3.0.0:
+[10.5281/zenodo.23650698](https://doi.org/10.5281/zenodo.23650698)). The DOI of the version you downloaded is on its Zenodo record,
+which is linked from the [Releases page](https://github.com/colinwang5-wangc1/hiatal-tension-pipeline/releases). When you report
+results, say which version you used.
 
 A pipeline that **measures the crural gap on every chosen frame of a robotic hiatal hernia repair video and pairs each
 measurement with the force the da Vinci 5 console recorded at that moment**, to support in vivo measurement of crural closure
@@ -20,6 +26,17 @@ That table is where the pipeline ends. Strain, force-strain curves, constitutive
 reference are **not** part of the pipeline: the analyst calculates them by hand from the table, as described in the methods paper
 [PLACEHOLDER: citation for the associated manuscript, to be added upon publication].
 
+## Which system are you on?
+
+- **Windows 10 or 11 (64-bit Intel or AMD):** follow the [Windows rater guide](docs/Rater_guide_Windows_pipeline_3.1.0.pdf), or the short
+  version in [Quick start for non-programmers (Windows)](#quick-start-for-non-programmers-windows) below.
+- **Mac:** follow the [Mac rater guide](docs/Rater_guide_Mac_pipeline_3.1.0.pdf), or
+  [Quick start for non-programmers (Mac)](#quick-start-for-non-programmers-mac) below.
+- Other systems (Linux, Windows on ARM) have not been tested. See Dependencies.
+
+Both guides take you from the raw video and force file of one case to the finished per-frame table, one command at a time, with
+no programming. Everything after the quick starts (stages, inputs, outputs) applies to both systems.
+
 ## Quick start for non-programmers (Mac)
 
 Written for an Apple-silicon MacBook Air and an Intel MacBook Pro. Everything is typed into the Terminal app.
@@ -28,9 +45,10 @@ Written for an Apple-silicon MacBook Air and an Intel MacBook Pro. Everything is
    An Intel Mac needs **macOS 14 Sonoma or newer**. On an older Mac the install in step 5 fails with
    `No matching distribution found for av>=15` (Apple silicon) or `No matching distribution found for opencv-python>=5.0`
    (Intel). The fix is to update macOS.
-2. **Install Python 3.13 from python.org** (the "universal2" installer works on both chips). Do not use the `python3` that macOS
-   offers to install from Apple's developer tools. After installing, open a new Terminal window and type `python3 --version`;
-   it should print `Python 3.13` something.
+2. **Install Python 3.14 from python.org** (the "universal2" installer works on both chips). Use 3.14 even if a newer version is
+   offered: the pipeline was tested with 3.14, and some of its packages may not exist yet for newer versions. Do not use the `python3`
+   that macOS offers to install from Apple's developer tools. The installer may ask for your Mac login password in its own window;
+   that is normal. After installing, open a new Terminal window and type `python3 --version`; it should print `Python 3.14` something.
 3. **Download the pipeline** as a ZIP from the repository page (Releases, or the green Code button, Download ZIP) and unzip it
    into your **home folder** (for example `/Users/<you>/hiatal-tension-pipeline`). Do not keep it in Desktop or Documents if iCloud
    syncs those: iCloud can move large files off the computer and the pipeline then cannot read them.
@@ -48,6 +66,46 @@ Written for an Apple-silicon MacBook Air and an Intel MacBook Pro. Everything is
 7. **In every new Terminal window**, do `cd ` plus the folder again and then `source .venv/bin/activate`. Without it you
    will see errors such as `No module named numpy`.
 8. **Paths with spaces:** drag a file from Finder into the Terminal window instead of typing its path. Terminal types it for you.
+
+## Quick start for non-programmers (Windows)
+
+New in 3.1.0. Written for a Windows 10 or 11 computer with a 64-bit Intel or AMD processor (Settings, System, About shows
+"x64-based processor"; a Windows-on-ARM computer cannot install the pinned packages). Everything is typed into **PowerShell**
+(Start, type PowerShell). No administrator rights are needed. The full guide, with what you should see after each step, is
+[docs/Rater_guide_Windows_pipeline_3.1.0.pdf](docs/Rater_guide_Windows_pipeline_3.1.0.pdf).
+
+1. **Install Python 3.14 from python.org** (Downloads, Windows, "Download Windows installer (64-bit)" under a 3.14.x release). On the
+   first screen tick **Add python.exe to PATH** and click **Install Now**: the standard install includes "tcl/tk and IDLE", which the
+   interactive windows need. Then open a new PowerShell window and type `python --version`; it should print `Python 3.14` something.
+2. **Download the pipeline** as a ZIP from the [Releases page](https://github.com/colinwang5-wangc1/hiatal-tension-pipeline/releases)
+   (Source code, zip), extract it, then move the folder to drive C: and rename it to exactly **`hiatal-tension-pipeline`**, so that it is
+   `C:\hiatal-tension-pipeline`: a short path, outside OneDrive. OneDrive can keep large files online only, and the pipeline then cannot
+   read them.
+3. **Create the environment and install** (about 150 MB, five minutes). Nothing is "activated" on Windows, so PowerShell's script
+   policy never matters:
+   ```powershell
+   cd C:\hiatal-tension-pipeline
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install --upgrade pip
+   .\.venv\Scripts\python.exe -m pip install -r requirements-tested.txt
+   ```
+4. **Check it works:** `.\.venv\Scripts\python.exe examples\run_sample.py` should finish in about a minute with `ALL CHECKS PASSED`.
+5. **In every new PowerShell window**, set the variables once, then run every command through `& $PY`:
+   ```powershell
+   cd C:\hiatal-tension-pipeline
+   $PY = ".\.venv\Scripts\python.exe"
+   & $PY index_video.py "C:\path\to\video.mp4" CASE001
+   ```
+   The commands in the sections below are written for a Mac (`python3 script.py ...`); on Windows write `& $PY script.py ...` instead,
+   and use backslashes in paths. The Windows guide has every command written out.
+6. **Close Excel before a command that writes a spreadsheet.** Windows will not let the pipeline save a file that Excel has open;
+   the program says which file and waits a few seconds first.
+7. A calibration picture can be given with a `*`, for example `"Videos\CASE001\calibration_frames\CASE001_A_frame*.png"` (PowerShell does
+   not expand it itself, so the program does). If more than one picture matches it says so and stops.
+
+Windows support was added in 3.1.0 without changing any measurement: on macOS the same inputs give the same outputs as 3.0.0
+(checked on the sample case, on real force files and on a real video). The tests run automatically on Windows and on macOS for every
+change (see the Actions tab). The interactive click windows can only be tried by a person; please report what you find under Issues.
 
 ## Pipeline stages
 
@@ -157,7 +215,7 @@ the exact header row and one empty row per case and never overwrites an existing
 | Column | Meaning |
 |---|---|
 | `Study ID` | Case identifier, must match `<case_id>` used elsewhere (e.g. `CASE001`). Any text works; use a code, not a name or record number |
-| `Point A start`, `Point A end` | `HH:MM:SS` start and end of the period during which point A's suture is tied (see below) |
+| `Point A start`, `Point A end` | `HH:MM:SS` start and end of the period for point A: it starts when, after the suture has been placed, the pulling on the suture tails begins to draw the crura together, and ends when that pulling is finished (see below) |
 | `Point B start`, `Point B end` | Same, for point B |
 | `Point C start`, `Point C end` | Same, for point C |
 | `Point D start`, `Point D end` | Same, for point D |
@@ -168,7 +226,7 @@ no start and end filled in are skipped. `extract_point_forces.py` names any requ
 Use `--tracking-sheet FILE` to read a differently named or located sheet. Nothing in the pipeline writes to this sheet.
 
 **Where the start and end times come from.** The operator scrubs through the video in any media player
-(for example QuickTime) and writes down when each point's suture is being tied. Whole seconds (`HH:MM:SS`)
+(for example QuickTime) and writes down, for each point, when the pulling on the suture tails begins and when it is finished. Whole seconds (`HH:MM:SS`)
 are enough; fractions (`HH:MM:SS.mmm`) are accepted. These are **video times**, the time the player shows from the start of
 the video, which is the same clock as `time_s` in the frame table. Frame-exact times are not needed: the window only selects
 which whole-second force samples are measured, and the exact frames around each are found from the frame table.
@@ -226,6 +284,11 @@ they take the landmark distance from it. Export that frame exactly, at the video
 `python3 export_calibration_frame.py "<video>" <case_id> ruler --time HH:MM:SS` (the first frame at or after that video time) or
 `--frame N`. It saves `Videos/<case_id>/calibration_frames/<case_id>_ruler_frame<N>.png`, and `calibrate_reference.py` runs on it.
 The full calibration writes `<case_id>_calibration.json` only.
+
+**The two landmark vessels are the rater's choice.** There is no fixed pair: choose two blood vessels on the crus that suit this
+patient's anatomy and stay in view for the whole case, and keep to them. The one rule is consistency: the same two vessels, clicked in
+the same order, on the ruler frame and on every point (A to D). Raters who choose different vessels get slightly different px/mm
+scales, so their millimetre values can differ a little even when their pixel clicks agree.
 
 **Each point's calibration frame is chosen by scrubbing**, not fixed to a rule:
 
@@ -400,14 +463,17 @@ that were passed over that way.
 
 **Skip reasons** are stored with the skip and written to the `skip_reason` column of the per-frame table.
 
-**What to click: the crus entry point.** The crus entry point is where the suture needle enters the edge of a crus: the stitch
-entry on the left crus and on the right crus (the "left crus suture entry point" and "right crus suture entry point" of the
-Methods). On a frame where the needle is mid-pass, mark the point where it entered that crus. If the entry point cannot be seen
-(covered by an instrument, the needle or thread, or smoke), skip the frame with the reason `h` (landmark hidden) rather than guess. If
+**What to click: the crus entry point.** The crus entry point is where the suture enters the edge of a crus (the stitch entry), on
+the left crus and on the right crus (the "left crus suture entry point" and "right crus suture entry point" of the Methods). The
+needle matters only on a frame where it is still passing through: mark the point where it entered that crus, not where the tip is
+now. If the entry point cannot be seen (covered by an instrument, the needle or thread, or smoke) or is unclear (for example
+blurred, or you cannot tell where the suture went in), do not guess: skip the frame, with the reason `h` if something covers it or
+`o` if you can see the area but cannot tell. If
 the clicks move toward the middle of the hiatus because the needle is mid-pass and the instrument grips the thread, the gap you
 measure is the suture, not the crura: decide for the whole case what you mark and keep to it.
 
-**Left and right.** The distance is the straight-line distance between the two clicks, so a flipped pair changes no distance. But
+**Left and right.** "Left crus" means the **patient's** left, whatever side of the screen it appears on. The distance is the
+straight-line distance between the two clicks, so a flipped pair changes no distance. But
 the table's `left_x`, `left_y`, `right_x`, `right_y` and the ghost marks assume the left crus is always clicked first. The tool warns
 when the on-screen order of the pair flips between consecutive marked frames (which click is further left), and lists the frames at
 the end. (In the real test case the left crus appeared on the right side of the screen. Which side it is does not matter; consistency
@@ -470,8 +536,13 @@ All under `Videos/<case_id>/` (nothing is overwritten except by re-running the s
 environments (nothing inherited) installed from `requirements.txt` alone, on Python 3.9, 3.10, 3.12 and 3.14 (macOS, Apple
 silicon). The Python 3.9 environment resolves to exactly the minimum versions in the table below (numpy 2.0.2, matplotlib 3.9.4,
 pandas 2.3.3, av 15.1.0, pillow 11.3.0, opencv-python 5.0.0.93), so the minimums are tested; one test is skipped there because the
-OpenCV build for that Python has no mp4 writer (see below). Other platforms have not been tested, and the clicking windows have been
+OpenCV build for that Python has no mp4 writer (see below). Linux and other systems have not been tested, and the clicking windows have been
 driven headlessly only.
+
+**Windows (3.1.0).** Every package in `requirements-tested.txt` has a Windows x64 wheel for Python 3.14 (checked with `pip download
+--platform win_amd64 --python-version 3.14 --only-binary=:all:`), so nothing is compiled. There is no Windows-on-ARM wheel for
+`opencv-python==5.0.0.93`, so ARM computers cannot install the pinned versions. Use the exact pins on Windows:
+`pip install -r requirements-tested.txt`. The test suite runs on Windows and on macOS for every change (GitHub Actions).
 
 **Minimum macOS** (checked with `pip download --only-binary=:all:` for each chip and macOS version; nothing was installed):
 
@@ -506,8 +577,9 @@ Three files list them: `requirements.txt` (the minimum versions above, with the 
 and `requirements-optional-macos.txt`. Older versions than the minimums may work but have not been tested.
 
 - The sample case and the unit tests need nothing beyond these packages: no real video, no internet, no GPU, no FFmpeg install.
-- The interactive tools open a window using matplotlib's default backend for your platform. macOS and Windows normally need nothing
-  more. On Linux install Tk (for example `sudo apt install python3-tk`) or Qt (`pip install PyQt6`), and set `MPLBACKEND`
+- The interactive tools open a window using matplotlib's default backend for your platform. macOS needs nothing more. On Windows
+  the python.org installer's standard "Install Now" includes the window toolkit (Tcl/Tk); a Python installed without it makes the tools
+  stop with a message that says so. On Linux install Tk (for example `sudo apt install python3-tk`) or Qt (`pip install PyQt6`), and set `MPLBACKEND`
   (for example `MPLBACKEND=TkAgg`) if matplotlib does not find one. Headless use (no display) is possible with `MPLBACKEND=Agg` for
   everything except the clicking tools.
 - On macOS, `opencv-python` and PyAV each bundle their own FFmpeg. Importing both in one Python process prints an Objective-C
@@ -526,6 +598,9 @@ identifiable information is included. See the associated manuscript for the
 data availability statement covering de-identified derived measurements.
 
 ## Citation
+
+To cite the software, use the "Cite as" text on the Zenodo record of the version you used. The permanent link to all versions is
+[10.5281/zenodo.23288183](https://doi.org/10.5281/zenodo.23288183).
 
 [PLACEHOLDER: citation for the associated manuscript, to be added upon
 publication]
